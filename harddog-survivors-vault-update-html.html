@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Harddog Survivors</title>
+    <style>
+        * { box-sizing: border-box; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+        input { -webkit-user-select: text; user-select: text; } 
+        body {
+            margin: 0;
+            background: #1a1a1a;
+            color: #eee;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+            height: 100dvh;
+        }
+        #game-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            background: #111;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: auto;
+        }
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 0.5rem;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            text-shadow: 2px 2px 0 #000;
+            z-index: 5;
+        }
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            align-items: center;
+        }
+        .stat-box { font-weight: bold; font-size: 1rem; color: #f1c40f; }
+        .mode-indicator { color: #fff; font-size: 0.7rem; text-transform: uppercase; background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 4px; }
+        .gold-display { color: #f1c40f; font-weight: bold; font-size: 0.9rem; }
+        .active-effects {
+            display: flex;
+            gap: 0.5rem;
+            font-size: 0.8rem;
+        }
+        .effect-tag {
+            padding: 2px 8px;
+            border-radius: 4px;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid #f1c40f;
+            color: #f1c40f;
+        }
+        #hp-bar-container {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 160px;
+            height: 12px;
+            background: #222;
+            border: 2px solid #555;
+            z-index: 5;
+        }
+        #hp-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #c0392b, #e74c3c);
+            transition: width 0.2s;
+        }
+        #overlay, .modal-overlay {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle, rgba(40,40,40,0.9) 0%, rgba(0,0,0,0.95) 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            padding: 1rem;
+        }
+        .modal-overlay { z-index: 30; }
+        .hidden { display: none !important; }
+        h1, h2 { color: #f1c40f; margin: 0 0 0.5rem 0; text-transform: uppercase; letter-spacing: 4px; text-align: center; font-weight: 900; border-bottom: 2px solid #f1c40f; padding-bottom: 5px; }
+        
+        .identity-box {
+            width: 100%;
+            max-width: 280px;
+            background: rgba(0,0,0,0.4);
+            padding: 0.8rem;
+            border-radius: 12px;
+            border: 1px solid #f1c40f;
+            margin-bottom: 0.5rem;
+            text-align: center;
+        }
+        .identity-label { font-size: 0.7rem; color: #f1c40f; text-transform: uppercase; margin-bottom: 0.5rem; letter-spacing: 1px; }
+        .main-name-input {
+            width: 100%;
+            padding: 0.5rem;
+            background: #222;
+            border: 1px solid #444;
+            color: #f1c40f;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+        .stored-gold-info { margin-top: 0.3rem; font-size: 0.75rem; color: #bbb; }
+        .stored-gold-info span { color: #f1c40f; font-weight: bold; }
+
+        .options-group {
+            background: rgba(255,255,255,0.05);
+            padding: 0.6rem;
+            border-radius: 12px;
+            border: 1px solid #444;
+            width: 100%;
+            max-width: 280px;
+            margin-top: 0.4rem;
+        }
+        .options-label {
+            font-size: 0.65rem;
+            color: #888;
+            margin-bottom: 0.3rem;
+            text-transform: uppercase;
+            text-align: center;
+        }
+        .quality-toggle {
+            display: flex;
+            gap: 5px;
+        }
+        .toggle-btn {
+            flex: 1;
+            padding: 0.35rem;
+            font-size: 0.75rem;
+            background: #333;
+            color: #888;
+            border: 1px solid #444;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .toggle-btn.active {
+            background: #f1c40f;
+            color: #000;
+            border-color: #f1c40f;
+            font-weight: bold;
+        }
+
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            width: 100%;
+            max-width: 280px;
+        }
+        .menu-row { display: flex; gap: 0.5rem; }
+        button {
+            padding: 0.7rem;
+            font-size: 0.9rem;
+            background: #f1c40f;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 8px;
+            width: 100%;
+            box-shadow: 0 4px 0 #b7950b;
+            color: #000;
+        }
+        button:active { transform: translateY(2px); box-shadow: 0 2px 0 #b7950b; }
+        button.secondary { background: #2c3e50; color: #fff; box-shadow: 0 4px 0 #1a252f; }
+        button.shop-btn { background: #8e44ad; color: #fff; box-shadow: 0 4px 0 #5b2c6f; }
+        button.vault-btn { background: #27ae60; color: #fff; box-shadow: 0 4px 0 #1e8449; }
+        
+        button#submitScoreBtn {
+            background: #7289da;
+            color: white;
+            box-shadow: 0 4px 0 #5b6eae;
+        }
+
+        #submissionStatus { font-size: 0.8rem; margin-top: 0.4rem; text-align: center; color: #f1c40f; }
+
+        /* Store & Vault UI */
+        .modal-content {
+            background: #222;
+            border: 2px solid #f1c40f;
+            border-radius: 16px;
+            width: 95%;
+            max-width: 400px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        .item-list { display: flex; flex-direction: column; gap: 0.6rem; }
+        .store-item {
+            background: #333;
+            border: 1px solid #444;
+            padding: 0.8rem;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .item-info { display: flex; flex-direction: column; }
+        .item-name { font-weight: bold; color: #f1c40f; font-size: 0.95rem; }
+        .item-desc { font-size: 0.7rem; color: #bbb; }
+        .item-cost { color: #f1c40f; font-weight: bold; font-size: 0.85rem; }
+        .buy-btn, .equip-btn {
+            width: auto;
+            min-width: 80px;
+            padding: 0.4rem 0.8rem;
+            font-size: 0.8rem;
+        }
+        .equip-btn.active { background: #2ecc71; box-shadow: 0 4px 0 #27ae60; color: #fff; }
+
+        #joystick-base {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(241, 196, 15, 0.2);
+            border-radius: 50%;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+        }
+        #joystick-stick {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            background: #f1c40f;
+            border-radius: 50%;
+            pointer-events: none;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <div id="joystick-base"><div id="joystick-stick"></div></div>
+    <div id="ui">
+        <div class="stats-row">
+            <div class="stat-box">SCORE: <span id="score">0</span></div>
+            <div class="mode-indicator" id="mode-text">STANDARD</div>
+            <div class="stat-box">KILLS: <span id="kills">0</span></div>
+        </div>
+        <div class="stats-row">
+            <div class="gold-display">RUN GOLD: <span id="run-gold">0</span></div>
+            <div class="gold-display" style="font-size: 0.7rem; color: #bbb;">TOTAL: <span id="ui-total-gold">0</span></div>
+        </div>
+        <div id="effect-container" class="active-effects"></div>
+    </div>
+    <div id="hp-bar-container"><div id="hp-bar"></div></div>
+    
+    <!-- Main Menu Overlay -->
+    <div id="overlay">
+        <h1 id="title">HARDDOG SURVIVORS</h1>
+        
+        <div class="identity-box" id="identity-section">
+            <div class="identity-label">Slayer Identity</div>
+            <input type="text" id="mainMenuName" class="main-name-input" placeholder="Enter Name..." maxlength="15">
+            <div class="stored-gold-info">Stored Gold: <span id="stored-gold-val">0</span></div>
+        </div>
+        
+        <div id="menu-main" class="menu-buttons">
+            <div id="death-stats" class="hidden" style="text-align: center; margin-bottom: 0.5rem;">
+                <div id="description" style="color: #f1c40f; font-weight: bold; font-size: 1.1rem;"></div>
+            </div>
+
+            <button id="startStandardBtn">PLAY STANDARD</button>
+            <button id="startPassiveBtn" class="secondary">PLAY PASSIVE</button>
+            
+            <div class="menu-row">
+                <button id="openShopBtn" class="shop-btn">METAL SHOP</button>
+                <button id="openVaultBtn" class="vault-btn">COLLECTION</button>
+            </div>
+
+            <div class="options-group" id="options-group">
+                <div class="options-label">Model Quality</div>
+                <div class="quality-toggle">
+                    <button class="toggle-btn active" id="qualityDefault">DEFAULT</button>
+                    <button class="toggle-btn" id="qualityHD">HD</button>
+                </div>
+            </div>
+
+            <button id="submitScoreBtn" class="hidden">SUBMIT TO DISCORD</button>
+            <div id="submissionStatus"></div>
+        </div>
+    </div>
+
+    <!-- Shop Modal -->
+    <div id="shopOverlay" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h2>METAL SHOP</h2>
+            <div class="item-list" id="shop-items"></div>
+            <button id="closeShopBtn" class="secondary">BACK TO MENU</button>
+        </div>
+    </div>
+
+    <!-- Vault Modal -->
+    <div id="vaultOverlay" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h2>ARMORY VAULT</h2>
+            <div class="item-list" id="vault-items"></div>
+            <button id="closeVaultBtn" class="secondary">BACK TO MENU</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const DISCORD_WEBHOOK_URL = "https://discord.com/api/webhooks/1582602633133424643/-BzPRglyYH90fNs7e5D1hxEyaZFZLvihr_QBWOsukW03m6GsLGyalYsJaO18fYMZtc6u"; 
+
+const STORE_ITEMS = [
+    { id: 'flame_trail', name: 'FLAME TRAIL', cost: 50, desc: 'Fiery embers follow your path.' },
+    { id: 'prism_bullets', name: 'PRISM SHOTS', cost: 100, desc: 'Projectiles cycle through the rainbow.' },
+    { id: 'lightning_aura', name: 'VOLT SPARK', cost: 150, desc: 'Static arcs surround your warrior.' },
+    { id: 'ghost_echo', name: 'GHOST ECHO', cost: 300, desc: 'A spectral shadow follows you.' }
+];
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const killsEl = document.getElementById('kills');
+const modeEl = document.getElementById('mode-text');
+const runGoldEl = document.getElementById('run-gold');
+const uiTotalGoldEl = document.getElementById('ui-total-gold');
+const effectContainer = document.getElementById('effect-container');
+const hpBar = document.getElementById('hp-bar');
+const overlay = document.getElementById('overlay');
+const startStandardBtn = document.getElementById('startStandardBtn');
+const startPassiveBtn = document.getElementById('startPassiveBtn');
+const submitScoreBtn = document.getElementById('submitScoreBtn');
+const menuMain = document.getElementById('menu-main');
+const mainMenuName = document.getElementById('mainMenuName');
+const storedGoldVal = document.getElementById('stored-gold-val');
+const submissionStatus = document.getElementById('submissionStatus');
+const joyBase = document.getElementById('joystick-base');
+const joyStick = document.getElementById('joystick-stick');
+
+let currentQuality = 'default';
+let totalGold = 0;
+let lastGoldAwardedScore = 0;
+let ownedItems = [];
+let equippedItems = [];
+
+const GOLD_KEY = "harddog_gold_";
+const OWNED_KEY = "harddog_owned_";
+const EQUIP_KEY = "harddog_equip_";
+const NAME_KEY = "harddog_last_name";
+
+const savedName = localStorage.getItem(NAME_KEY);
+if (savedName) {
+    mainMenuName.value = savedName;
+    loadPlayerData(savedName);
+}
+
+mainMenuName.oninput = () => {
+    const name = mainMenuName.value.trim();
+    if (name) {
+        localStorage.setItem(NAME_KEY, name);
+        loadPlayerData(name);
+    }
+};
+
+function loadPlayerData(name) {
+    totalGold = parseInt(localStorage.getItem(GOLD_KEY + name)) || 0;
+    ownedItems = JSON.parse(localStorage.getItem(OWNED_KEY + name)) || [];
+    equippedItems = JSON.parse(localStorage.getItem(EQUIP_KEY + name)) || [];
+    storedGoldVal.innerText = totalGold;
+    uiTotalGoldEl.innerText = totalGold;
+}
+
+function savePlayerData() {
+    const name = mainMenuName.value.trim() || "Anonymous";
+    localStorage.setItem(GOLD_KEY + name, totalGold);
+    localStorage.setItem(OWNED_KEY + name, JSON.stringify(ownedItems));
+    localStorage.setItem(EQUIP_KEY + name, JSON.stringify(equippedItems));
+    storedGoldVal.innerText = totalGold;
+    uiTotalGoldEl.innerText = totalGold;
+}
+
+// UI Buttons for Shop/Vault
+document.getElementById('openShopBtn').onclick = () => { renderShop(); document.getElementById('shopOverlay').classList.remove('hidden'); };
+document.getElementById('closeShopBtn').onclick = () => document.getElementById('shopOverlay').classList.add('hidden');
+document.getElementById('openVaultBtn').onclick = () => { renderVault(); document.getElementById('vaultOverlay').classList.remove('hidden'); };
+document.getElementById('closeVaultBtn').onclick = () => document.getElementById('vaultOverlay').classList.add('hidden');
+
+function renderShop() {
+    const shopList = document.getElementById('shop-items');
+    shopList.innerHTML = '';
+    STORE_ITEMS.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'store-item';
+        const isOwned = ownedItems.includes(item.id);
+        div.innerHTML = `
+            <div class="item-info">
+                <span class="item-name">${item.name}</span>
+                <span class="item-desc">${item.desc}</span>
+                <span class="item-cost">${isOwned ? 'OWNED' : item.cost + ' GOLD'}</span>
+            </div>
+            <button class="buy-btn ${isOwned ? 'hidden' : ''}" onclick="buyItem('${item.id}', ${item.cost})">BUY</button>
+        `;
+        shopList.appendChild(div);
+    });
+}
+
+function buyItem(id, cost) {
+    if (totalGold >= cost) {
+        totalGold -= cost;
+        ownedItems.push(id);
+        savePlayerData();
+        renderShop();
+    } else {
+        alert("NOT ENOUGH METAL GOLD!");
+    }
+}
+
+function renderVault() {
+    const vaultList = document.getElementById('vault-items');
+    vaultList.innerHTML = '';
+    if (ownedItems.length === 0) {
+        vaultList.innerHTML = '<div style="text-align:center;color:#888;padding:1rem;">NO ITEMS PURCHASED YET</div>';
+        return;
+    }
+    ownedItems.forEach(id => {
+        const item = STORE_ITEMS.find(i => i.id === id);
+        const div = document.createElement('div');
+        div.className = 'store-item';
+        const isEquipped = equippedItems.includes(id);
+        div.innerHTML = `
+            <div class="item-info">
+                <span class="item-name">${item.name}</span>
+                <span class="item-desc">${item.desc}</span>
+            </div>
+            <button class="equip-btn ${isEquipped ? 'active' : ''}" onclick="toggleEquip('${id}')">${isEquipped ? 'ACTIVE' : 'TOGGLE'}</button>
+        `;
+        vaultList.appendChild(div);
+    });
+}
+
+function toggleEquip(id) {
+    const idx = equippedItems.indexOf(id);
+    if (idx > -1) equippedItems.splice(idx, 1);
+    else equippedItems.push(id);
+    savePlayerData();
+    renderVault();
+}
+
+document.getElementById('qualityDefault').onclick = () => setQuality('default');
+document.getElementById('qualityHD').onclick = () => setQuality('hd');
+
+function setQuality(q) {
+    currentQuality = q;
+    document.getElementById('qualityDefault').classList.toggle('active', q === 'default');
+    document.getElementById('qualityHD').classList.toggle('active', q === 'hd');
+}
+
+let gameRunning = false, gameMode = 'standard', score = 0, kills = 0, lastTime = 0, gameDuration = 0;
+const BASE_SPEED = 160, BASE_ATTACK_SPEED = 0.5;
+const player = { x: 0, y: 0, size: 22, speed: BASE_SPEED, hp: 100, maxHp: 100, angle: 0, attackCooldown: BASE_ATTACK_SPEED, effects: { speedBoost: 0, attackBoost: 0 }};
+let enemies = [], projectiles = [], powerups = [], explosions = [], particles = [], enemySpawnTimer = 0, attackTimer = 0, goldSpawnTimer = 0;
+let playerTrail = []; // for ghost echo
+const keys = {};
+let touchActive = false, joyStart = { x: 0, y: 0 }, joyCurrentPos = { x: 0, y: 0 }, moveDir = { x: 0, y: 0 };
+const POWERUP_TYPES = [{ type: 'heal', color: '#2ecc71', label: 'HEAL' }, { type: 'speed', color: '#3498db', label: 'SPEED' }, { type: 'attack', color: '#9b59b6', label: 'RAPID' }];
+
+function init(mode) {
+    resize(); gameMode = mode; player.x = canvas.width / 2; player.y = canvas.height / 2; player.speed = BASE_SPEED; player.attackCooldown = BASE_ATTACK_SPEED; player.effects = { speedBoost: 0, attackBoost: 0 };
+    enemies = []; projectiles = []; powerups = []; explosions = []; particles = []; playerTrail = []; score = 0; kills = 0; player.hp = player.maxHp; enemySpawnTimer = 0; attackTimer = 0; goldSpawnTimer = 2;
+    gameDuration = 0; lastGoldAwardedScore = 0;
+    modeEl.innerText = mode.toUpperCase(); 
+    submitScoreBtn.classList.add('hidden');
+    submitScoreBtn.disabled = false;
+    submissionStatus.innerText = '';
+    document.getElementById('death-stats').classList.add('hidden');
+    document.getElementById('title').innerText = "HARDDOG SURVIVORS";
+    updateUI();
+}
+
+function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+
+function spawnEnemy() {
+    const angle = Math.random() * Math.PI * 2, dist = Math.max(canvas.width, canvas.height) * 0.7;
+    let speed = (gameMode === 'passive') ? (75 + gameDuration * 0.25) : (85 + Math.random() * 40);
+    enemies.push({ x: player.x + Math.cos(angle) * dist, y: player.y + Math.sin(angle) * dist, size: 16, speed: speed, hp: 2, rot: Math.random() * Math.PI * 2 });
+}
+
+function spawnPowerup(x, y) {
+    if (gameMode === 'passive' || Math.random() > 0.15) return;
+    const template = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+    powerups.push({ x, y, type: template.type, color: template.color, label: template.label, size: 14, life: 10 });
+}
+
+function spawnGoldRect() {
+    const margin = 80; powerups.push({ x: margin + Math.random() * (canvas.width - margin * 2), y: margin + Math.random() * (canvas.height - margin * 2), type: 'gold', color: '#f1c40f', label: 'BOMB', size: 18, life: 15 });
+}
+
+function createExplosion(x, y) {
+    const radius = 250; explosions.push({ x, y, r: 0, maxR: radius, life: 0.5 });
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i]; if (Math.hypot(e.x - x, e.y - y) < radius) { enemies.splice(i, 1); kills++; score += 20; }
+    }
+    updateUI();
+}
+
+function spawnProjectile() {
+    if (gameMode === 'passive') return; let closest = null, minDist = 400;
+    enemies.forEach(e => { const d = Math.hypot(e.x - player.x, e.y - player.y); if (d < minDist) { minDist = d; closest = e; }});
+    const angle = closest ? Math.atan2(closest.y - player.y, closest.x - player.x) : player.angle;
+    projectiles.push({ x: player.x, y: player.y, vx: Math.cos(angle) * 450, vy: Math.sin(angle) * 450, size: 7, life: 1.2, color: equippedItems.includes('prism_bullets') ? `hsl(${Date.now()%360}, 100%, 60%)` : '#f1c40f' });
+}
+
+window.addEventListener('keydown', (e) => keys[e.code] = true);
+window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+canvas.addEventListener('touchstart', (e) => {
+    if (!gameRunning) return; e.preventDefault(); touchActive = true; const t = e.touches[0]; joyStart = { x: t.clientX, y: t.clientY }; joyCurrentPos = { x: t.clientX, y: t.clientY };
+    joyBase.style.display = 'block'; joyBase.style.left = (joyStart.x - 50) + 'px'; joyBase.style.top = (joyStart.y - 50) + 'px'; joyStick.style.transform = `translate(-50%, -50%)`;
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (!gameRunning || !touchActive) return; e.preventDefault(); const t = e.touches[0]; joyCurrentPos = { x: t.clientX, y: t.clientY };
+    const dx = joyCurrentPos.x - joyStart.x, dy = joyCurrentPos.y - joyStart.y, dist = Math.hypot(dx, dy), maxDist = 40;
+    const limitedX = (dx / dist) * Math.min(dist, maxDist), limitedY = (dy / dist) * Math.min(dist, maxDist);
+    joyStick.style.transform = `translate(calc(-50% + ${limitedX}px), calc(-50% + ${limitedY}px))`;
+    if (dist > 5) { moveDir.x = dx / dist; moveDir.y = dy / dist; } else { moveDir.x = 0; moveDir.y = 0; }
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { touchActive = false; joyBase.style.display = 'none'; moveDir = { x: 0, y: 0 }; });
+
+function update(dt) {
+    if (!gameRunning) return; 
+    gameDuration += dt;
+    
+    const earnedGold = Math.floor(score / 1000);
+    const goldToAward = earnedGold - lastGoldAwardedScore;
+    if (goldToAward > 0) {
+        totalGold += goldToAward; lastGoldAwardedScore = earnedGold;
+        savePlayerData(); updateUI();
+    }
+
+    player.speed = BASE_SPEED; player.attackCooldown = BASE_ATTACK_SPEED;
+    effectContainer.innerHTML = '';
+    if (player.effects.speedBoost > 0) { player.effects.speedBoost -= dt; player.speed *= 1.8; addEffectUI('SPEED'); }
+    if (player.effects.attackBoost > 0) { player.effects.attackBoost -= dt; player.attackCooldown *= 0.4; addEffectUI('RAPID'); }
+    
+    let dx = moveDir.x, dy = moveDir.y;
+    if (keys['KeyW'] || keys['ArrowUp']) dy -= 1; if (keys['KeyS'] || keys['ArrowDown']) dy += 1; if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1; if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+    if (dx !== 0 || dy !== 0) { 
+        const mag = Math.hypot(dx, dy); player.x += (dx / mag) * player.speed * dt; player.y += (dy / mag) * player.speed * dt; player.angle = Math.atan2(dy, dx); 
+        if (equippedItems.includes('flame_trail')) {
+            particles.push({ x: player.x, y: player.y, r: Math.random()*5, life: 0.5, vx: (Math.random()-0.5)*20, vy: (Math.random()-0.5)*20, color: '#e67e22' });
+        }
+    }
+    player.x = Math.max(0, Math.min(canvas.width, player.x)); player.y = Math.max(0, Math.min(canvas.height, player.y));
+    
+    if (equippedItems.includes('ghost_echo')) {
+        playerTrail.push({ x: player.x, y: player.y, angle: player.angle });
+        if (playerTrail.length > 20) playerTrail.shift();
+    }
+
+    enemySpawnTimer -= dt; if (enemySpawnTimer <= 0) { spawnEnemy(); enemySpawnTimer = Math.max(0.2, 1.0 - (kills * 0.004)); }
+    if (gameMode === 'standard') { attackTimer -= dt; if (attackTimer <= 0) { spawnProjectile(); attackTimer = player.attackCooldown; }}
+    else { goldSpawnTimer -= dt; if (goldSpawnTimer <= 0) { spawnGoldRect(); goldSpawnTimer = 4.0; }}
+    
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = explosions.length - 1; i >= 0; i--) { const ex = explosions[i]; ex.life -= dt; ex.r = ex.maxR * (1 - ex.life / 0.5); if (ex.life <= 0) explosions.splice(i, 1); }
+    for (let i = powerups.length - 1; i >= 0; i--) {
+        const pw = powerups[i]; pw.life -= dt;
+        if (Math.hypot(pw.x - player.x, pw.y - player.y) < player.size + pw.size) { if (pw.type === 'gold') createExplosion(pw.x, pw.y); else applyPowerup(pw.type); powerups.splice(i, 1); continue; }
+        if (pw.life <= 0) powerups.splice(i, 1);
+    }
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i]; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j]; if (Math.hypot(p.x - e.x, p.y - e.y) < e.size + p.size) {
+                e.hp--; p.life = 0; if (e.hp <= 0) { spawnPowerup(e.x, e.y); enemies.splice(j, 1); kills++; score += 10; updateUI(); } break;
+            }
+        }
+        if (p.life <= 0) projectiles.splice(i, 1);
+    }
+    enemies.forEach((e) => {
+        const angle = Math.atan2(player.y - e.y, player.x - e.x); e.x += Math.cos(angle) * e.speed * dt; e.y += Math.sin(angle) * e.speed * dt; e.rot += dt * 5;
+        if (Math.hypot(e.x - player.x, e.y - player.y) < player.size * 0.8 + e.size * 0.8) { player.hp -= (gameMode === 'passive' ? 40 : 25) * dt; if (player.hp <= 0) gameOver(); }
+    });
+    hpBar.style.width = Math.max(0, (player.hp / player.maxHp * 100)) + '%';
+}
+
+function applyPowerup(type) { if (type === 'heal') player.hp = Math.min(player.maxHp, player.hp + 30); else if (type === 'speed') player.effects.speedBoost = 6; else if (type === 'attack') player.effects.attackBoost = 6; }
+function addEffectUI(text) { const el = document.createElement('div'); el.className = 'effect-tag'; el.innerText = text; effectContainer.appendChild(el); }
+
+function drawPlayer(ctx, x, y, angle, size, isHD, alpha = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.globalAlpha = alpha;
+    if (isHD) {
+        ctx.fillStyle = '#34495e'; ctx.beginPath(); ctx.arc(0, 0, size, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#bdc3c7';
+        for(let i=0; i<8; i++) {
+            const a = (i / 8) * Math.PI * 2 + (Date.now() / 1000);
+            ctx.beginPath(); ctx.moveTo(Math.cos(a)*15, Math.sin(a)*15); ctx.lineTo(Math.cos(a)*28, Math.sin(a)*28); ctx.lineTo(Math.cos(a+0.1)*15, Math.sin(a+0.1)*15); ctx.fill();
+        }
+        ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-5, 8); ctx.lineTo(-5, -8); ctx.fill();
+    } else {
+        ctx.fillStyle = '#2c3e50'; ctx.beginPath(); ctx.arc(0, 0, size, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = '#ecf0f1';
+        for(let i=0; i<8; i++) {
+            const a = (i / 8) * Math.PI * 2;
+            ctx.beginPath(); ctx.moveTo(Math.cos(a)*15, Math.sin(a)*15); ctx.lineTo(Math.cos(a)*25, Math.sin(a)*25); ctx.lineTo(Math.cos(a+0.2)*15, Math.sin(a+0.2)*15); ctx.fill();
+        }
+    }
+    ctx.restore();
+}
+
+function drawEnemy(ctx, e) {
+    ctx.save(); ctx.translate(e.x, e.y);
+    if (currentQuality === 'hd') {
+        ctx.rotate(e.rot); ctx.fillStyle = '#7f1d1d'; ctx.beginPath();
+        for(let i=0; i<5; i++) {
+            const a = (i/5) * Math.PI * 2; ctx.lineTo(Math.cos(a)*e.size, Math.sin(a)*e.size); ctx.lineTo(Math.cos(a+0.6)*e.size*0.5, Math.sin(a+0.6)*e.size*0.5);
+        }
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI*2); ctx.fill();
+    } else {
+        ctx.rotate(Math.atan2(player.y - e.y, player.x - e.x)); ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(-e.size, -e.size); ctx.lineTo(e.size, 0); ctx.lineTo(-e.size, e.size); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.strokeStyle = '#222'; ctx.lineWidth = 1; const step = 60;
+    for (let x = 0; x < canvas.width; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for (let y = 0; y < canvas.height; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    
+    // Particles
+    particles.forEach(p => { ctx.globalAlpha = p.life/0.5; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill(); });
+    ctx.globalAlpha = 1;
+
+    explosions.forEach(ex => { ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ex.x, ex.y, ex.r, 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = 'rgba(241, 196, 15, 0.2)'; ctx.fill(); });
+    powerups.forEach(pw => {
+        ctx.fillStyle = pw.color; ctx.beginPath(); if (pw.type === 'gold') ctx.rect(pw.x - pw.size, pw.y - pw.size/2, pw.size*2, pw.size); else ctx.rect(pw.x - pw.size, pw.y - pw.size, pw.size*2, pw.size*2);
+        ctx.fill(); ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(pw.label, pw.x, pw.y + 3);
+    });
+    
+    projectiles.forEach(p => { ctx.fillStyle = p.color || '#f1c40f'; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); });
+    enemies.forEach(e => drawEnemy(ctx, e));
+    
+    // Store Effects - Ghost Echo
+    if (equippedItems.includes('ghost_echo') && playerTrail.length > 0) {
+        const echo = playerTrail[0];
+        drawPlayer(ctx, echo.x, echo.y, echo.angle, player.size, currentQuality === 'hd', 0.3);
+    }
+    
+    // Lightning Aura
+    if (equippedItems.includes('lightning_aura')) {
+        ctx.strokeStyle = '#3498db'; ctx.lineWidth = 1; ctx.beginPath();
+        for(let i=0; i<3; i++) {
+            const ang = (Date.now()/50 + i) % (Math.PI*2);
+            ctx.moveTo(player.x, player.y);
+            ctx.lineTo(player.x + Math.cos(ang)*40, player.y + Math.sin(ang)*40);
+        }
+        ctx.stroke();
+    }
+
+    drawPlayer(ctx, player.x, player.y, player.angle, player.size, currentQuality === 'hd');
+
+    // Buff Aura
+    if (player.effects.speedBoost > 0 || player.effects.attackBoost > 0) {
+        ctx.strokeStyle = player.effects.attackBoost > 0 ? '#9b59b6' : '#3498db';
+        ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(player.x, player.y, player.size + 4 + Math.sin(Date.now()/100)*2, 0, Math.PI * 2); ctx.stroke();
+    }
+}
+
+function updateUI() { 
+    scoreEl.innerText = score; killsEl.innerText = kills; 
+    runGoldEl.innerText = lastGoldAwardedScore; uiTotalGoldEl.innerText = totalGold; 
+}
+
+function gameOver() { 
+    gameRunning = false; overlay.classList.remove('hidden'); 
+    document.getElementById('title').innerText = "METAL NEVER DIES"; 
+    document.getElementById('description').innerText = `RUN OVER. GOLD EARNED: ${lastGoldAwardedScore}`; 
+    document.getElementById('death-stats').classList.remove('hidden');
+    submitScoreBtn.classList.remove('hidden'); document.getElementById('identity-section').classList.remove('hidden');
+}
+
+function loop(time) { const dt = (time - lastTime) / 1000; lastTime = time; if (dt < 0.1) { update(dt); draw(); } requestAnimationFrame(loop); }
+
+startStandardBtn.onclick = () => { init('standard'); gameRunning = true; overlay.classList.add('hidden'); document.getElementById('identity-section').classList.add('hidden'); };
+startPassiveBtn.onclick = () => { init('passive'); gameRunning = true; overlay.classList.add('hidden'); document.getElementById('identity-section').classList.add('hidden'); };
+submitScoreBtn.onclick = postToDiscord;
+
+async function postToDiscord() {
+    const name = mainMenuName.value.trim();
+    if (!name) { submissionStatus.innerText = "NAME YOUR SLAYER FIRST!"; return; }
+    submissionStatus.innerText = "ENGRAVING SCORE..."; submitScoreBtn.disabled = true;
+    const payload = { embeds: [{ title: "🤘 NEW SCORE 🤘", color: 15859727, fields: [ { name: "Slayer", value: name, inline: true }, { name: "Score", value: score.toString(), inline: true }, { name: "Mode", value: gameMode.toUpperCase(), inline: true }, { name: "Gold This Run", value: lastGoldAwardedScore.toString(), inline: true } ], footer: { text: "Harddog Survivors | Total Stored Gold: " + totalGold }, timestamp: new Date().toISOString() }] };
+    try {
+        const response = await fetch(DISCORD_WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (response.ok) { submissionStatus.innerText = "ENGRAVED IN METAL! 🤘"; submitScoreBtn.classList.add('hidden'); }
+        else { submissionStatus.innerText = "FORGE FAILED: " + response.status; submitScoreBtn.disabled = false; }
+    } catch (err) { submissionStatus.innerText = "CONNECTION LOST."; submitScoreBtn.disabled = false; }
+}
+window.addEventListener('resize', resize); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
